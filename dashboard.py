@@ -53,7 +53,7 @@ class Dashboard():
         self.read_config_json()
         self.mysql_user = os.environ["MYSQL_USER"]
         self.mysql_pass = os.environ["MYSQL_PASS"]
-        self.influx_api_key = os.environ["INFLUX_API_KEY"]
+        self.influx_api_key = os.environ["INFLUX_TOKEN"]
         self.open_mysql_session()
 
         self.mysql = MySql(self)

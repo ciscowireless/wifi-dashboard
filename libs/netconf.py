@@ -145,6 +145,7 @@ class Netconf():
                         <stations/>
                     </load>
                 </rrm-measurement>
+                <ap-dot11-radar-data/>
             </rrm-oper-data>
         '''
         self.wireless_rrm_oper = self.netconf_rpc(filter, "wireless-rrm-oper")

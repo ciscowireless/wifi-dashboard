@@ -103,6 +103,7 @@ class Dashboard():
                 self.mysql.sql_wireless_access_point_oper(self.netconf)
                 self.netconf.get_wireless_rrm_oper()
                 self.mysql.sql_wireless_rrm_oper(self.netconf)
+                self.influx.post_wireless_rrm_oper_radar(self.netconf)
                 self.influx.post_wireless_oper()
                 self.influx.post_wireless_oper_tag_summary()
                 self.influx.post_ap_inventory()

@@ -1,5 +1,5 @@
 '''
-This is a testing script, it is not part of the dashboard code
+This is a standalone testing script
 '''
 import time
 import os
@@ -9,22 +9,12 @@ from ncclient import manager, transport, operations
 import xml.etree.ElementTree as ET
 
 WLC_IP = "192.168.2.8"
+OUTPUT_FILE = "netconf-xml.txt"
 
 TEST_FILTER = '''
-    <client-global-oper-data xmlns="http://cisco.com/ns/yang/Cisco-IOS-XE-wireless-client-global-oper">
-        <client-live-stats/>
-        <client-stats>
-            <co-client-del-reason/>
-        </client-stats>
-        <client-dot11-stats>
-            <num-clients-on-24ghz-radio/>
-            <num-clients-on-5ghz-radio/>
-            <num-6ghz-clients/>
-        </client-dot11-stats>
-        <sort-wlan>
-            <mapping>wlan-top-by-clients</mapping>
-        </sort-wlan>
-    </client-global-oper-data>
+    <rrm-oper-data xmlns="http://cisco.com/ns/yang/Cisco-IOS-XE-wireless-rrm-oper">
+        <ap-dot11-radar-data/>
+    </rrm-oper-data>
 '''
 
 def netconf_rpc(filter, timeout = 60):
@@ -58,29 +48,52 @@ def netconf_rpc(filter, timeout = 60):
 
 def parse(netconf_data):
 
-        try:
-            co_client_del_reason = ET.fromstring(netconf_data).find(".//co-client-del-reason")
-        
-        except ET.ParseError:
-            print(f"XML parse error")
-        else:
-            try:
-                delete_reasons = dict({element.tag: int(element.text) for element in co_client_del_reason.iter() if element is not co_client_del_reason}) #Parse all possible reasons, excluding root
-                delete_reasons_sorted = {k: v for k, v in sorted(delete_reasons.items(), key=lambda item: item[1], reverse=True)}
+    try:
+        radar_data = ET.fromstring(netconf_data).findall(".//ap-dot11-radar-data")
+                
+    except ET.ParseError:
+        print(f"XML parse error")
 
-                line_protocol = f'deleteReasons,wlcIP={WLC_IP} '
-                for reason, counter in delete_reasons_sorted.items():
-                    line_protocol += (
-                        f'{reason}={counter}i,'
-                    )
-                line_protocol = line_protocol[:-1] + "\n"
+    else:
+        dfs_events = []
+        for ap in radar_data:
+            mac = ap.findtext("wtp-mac")
+            slot = ap.findtext("radio-slot-id")
+            last_radar = ap.findtext("last-radar-on-radio")
+            print(f"{mac} {slot} {last_radar}")
 
-                print(line_protocol)
-            except AttributeError:
-                print(f"Data validation error")
-     
+            for radar_info in ap.findall("radar-info"):
+                for radar in radar_info.findall("radar-info"): #radar-info is double nested for some reason
+                    channel = radar.findtext("channel-number")
+                    timestamp = radar.findtext("radar-detected-timestamp")
+                    print(f"{channel} {timestamp}")
+            
+                dfs_events.append({
+                    "mac": mac,
+                    "slot": slot,
+                    "last_radar": last_radar,
+                    "channel": channel,
+                    "timestamp": timestamp
+                })
+
+
+def save(netconf_data):
+
+    try:
+        netconf_output = ET.fromstring(netconf_data)
+        ET.indent(netconf_output, space="  ")
+        pretty_xml = ET.tostring(netconf_output, encoding="unicode")
+             
+    except ET.ParseError:
+        print(f"XML parse error")
+
+    with open(OUTPUT_FILE, "w", encoding="utf-8") as f:
+        f.write(pretty_xml)
+        print(f"Saved {OUTPUT_FILE}")
+
 
 if __name__ == "__main__":
 
     data = netconf_rpc(TEST_FILTER)
     parse(data)
+    save(data)

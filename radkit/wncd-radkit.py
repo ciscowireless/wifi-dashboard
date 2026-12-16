@@ -21,7 +21,7 @@ class wncd_poller():
         self.influx_host = os.environ["INFLUX_HOST"]
         self.influx_port = os.environ["INFLUX_PORT"]
         self.influx_bucket = os.environ["INFLUX_BUCKET"]
-        self.influx_api_key = os.environ["INFLUX_API_KEY"]
+        self.influx_api_key = os.environ["INFLUX_TOKEN"]
         self.radkit_user = os.environ["RADKIT_USER"]
         self.radkit_pass = os.environ["RADKIT_PASS"]
         self.radkit_host = os.environ["RADKIT_HOST"]

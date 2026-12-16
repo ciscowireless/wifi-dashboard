@@ -72,14 +72,14 @@ class Influx():
             log.error(f"Influx connection error") 
 
 
-    def post_wireless_client_global_oper_client(self, netconf_data):
+    def post_wireless_client_global_oper_client(self, netconf_data, data_point="wireless_client_global_oper (client)"):
 
         try:
             client_live_stats = ET.fromstring(netconf_data.wireless_client_global_oper).find(".//client-live-stats")
             client_dot11_stats = ET.fromstring(netconf_data.wireless_client_global_oper).find(".//client-dot11-stats")
 
         except ET.ParseError:
-            log.warning(f"XML parse error: wireless_client_global_oper (client)")
+            log.warning(f"XML parse error [{data_point}]")
         else:
             try:
                 random_mac_clients = int(client_live_stats.find("random-mac-clients").text)
@@ -97,33 +97,33 @@ class Influx():
                 clients_6ghz = client_dot11_stats.find("num-6ghz-clients").text
       
             except AttributeError:
-                log.warning(f"Data validation error: wireless_client_global_oper (client)")
+                log.warning(f"Data validation error [{data_point}]")
             else:
                 line_protocol = (
-                                f'clientSummary,wlcName={netconf_data.wlc_name} '
-                                f'totalClients={client_count},'
-                                f'authClients={auth_clients},'
-                                f'mobilityClients={mobility_clients},'
-                                f'ipLearnClients={iplearn_clients},'
-                                f'webAuthClients={webauth_clients},'
-                                f'runClients={run_clients},'
-                                f'deleteClients={delete_clients},'
-                                f'randomMacClients={random_mac_clients},'
-                                f'24ghzClients={clients_24ghz},'
-                                f'5ghzClients={clients_5ghz},'
-                                f'6ghzClients={clients_6ghz}'
-                                f'\n'
-                                )        
+                    f'clientSummary,wlcName={netconf_data.wlc_name} '
+                    f'totalClients={client_count},'
+                    f'authClients={auth_clients},'
+                    f'mobilityClients={mobility_clients},'
+                    f'ipLearnClients={iplearn_clients},'
+                    f'webAuthClients={webauth_clients},'
+                    f'runClients={run_clients},'
+                    f'deleteClients={delete_clients},'
+                    f'randomMacClients={random_mac_clients},'
+                    f'24ghzClients={clients_24ghz},'
+                    f'5ghzClients={clients_5ghz},'
+                    f'6ghzClients={clients_6ghz}'
+                    f'\n'
+                )        
                 self.write_influx(line_protocol)
 
 
-    def post_wireless_client_global_oper_wlan(self, netconf_data):
+    def post_wireless_client_global_oper_wlan(self, netconf_data, data_point="wireless_client_global_oper (wlan)"):
 
         try:
             wlan_stats = ET.fromstring(netconf_data.wireless_client_global_oper).find(".//sort-wlan")
 
         except ET.ParseError:
-            log.warning(f"XML parse error: wireless_client_global_oper (wlan)")
+            log.warning(f"XML parse error [{data_point}]")
         else:
             try:
                 wlan_data = []
@@ -138,21 +138,46 @@ class Influx():
                     raise ValueError("No WLAN data")
 
             except AttributeError:
-                log.warning(f"Data validation error: wireless_client_global_oper (wlan)")
+                log.warning(f"Data validation error [{data_point}]")
             except ValueError:
                 log.warning("No WLAN data, possible zero clients connected to WLC")
             else:
                 line_protocol = ""
                 for wlan in wlan_data:
                     line_protocol += (
-                                     f'wlanSummary,wlcName={netconf_data.wlc_name},'
-                                     f'wlanId={wlan[0]},'
-                                     f'wlanProfileName={wlan[1]}'
-                                     f' wlanUsers={wlan[2]},'
-                                     f'wlanData={wlan[3]}'
-                                     f'\n'
-                                     ) 
+                        f'wlanSummary,wlcName={netconf_data.wlc_name},'
+                        f'wlanId={wlan[0]},'
+                        f'wlanProfileName={wlan[1]}'
+                        f' wlanUsers={wlan[2]},'
+                        f'wlanData={wlan[3]}'
+                        f'\n'
+                    ) 
                 self.write_influx(line_protocol)
+
+
+    def post_wireless_client_global_oper_diagnostics(self, netconf_data, data_point="wireless_client_global_oper (diagnostics)"):
+
+        try:
+            co_client_del_reason = ET.fromstring(netconf_data.wireless_client_global_oper).find(".//co-client-del-reason")
+        
+        except ET.ParseError:
+            log.warning(f"XML parse error [{data_point}]")
+        else:
+            try:
+                delete_reasons = dict({element.tag: int(element.text) for element in co_client_del_reason.iter() if element is not co_client_del_reason}) #Parse all possible reasons, excluding root
+                delete_reasons_sorted = {k: v for k, v in sorted(delete_reasons.items(), key=lambda item: item[1], reverse=True)}
+                
+                line_protocol = f'deleteReasons,wlcName={netconf_data.wlc_name} '
+                for reason, counter in delete_reasons_sorted.items():
+                    if counter != 0:
+                        line_protocol += (
+                            f'{reason}={counter}i,'
+                        )
+                line_protocol = line_protocol[:-1] + "\n"
+                self.write_influx(line_protocol)
+                                            
+            except AttributeError:
+                log.warning(f"Data validation error [{data_point}]")
 
 
     def post_wireless_oper(self):
@@ -184,21 +209,21 @@ class Influx():
             cca = item[12]
 
             line_protocol = (
-                            f'rfData,wlcName={wlc_name},'
-                            f'apName={ap_name},'
-                            f'apRadioMac={ap_radio_mac},'
-                            f'slot={slot},'
-                            f'band={band},'
-                            f'rfTag={rf_tag},'
-                            f'siteTag={site_tag},'
-                            f'operState={oper_state},'
-                            f'radioMode={radio_mode}'
-                            f' channel={channel},'
-                            f'power={power},'
-                            f'stations={stations},'
-                            f'cca={cca}'
-                            f'\n'
-                            )
+                f'rfData,wlcName={wlc_name},'
+                f'apName={ap_name},'
+                f'apRadioMac={ap_radio_mac},'
+                f'slot={slot},'
+                f'band={band},'
+                f'rfTag={rf_tag},'
+                f'siteTag={site_tag},'
+                f'operState={oper_state},'
+                f'radioMode={radio_mode}'
+                f' channel={channel},'
+                f'power={power},'
+                f'stations={stations},'
+                f'cca={cca}'
+                f'\n'
+            )
 
             influx_data += line_protocol
 
@@ -260,13 +285,13 @@ class Influx():
             self.write_influx(influx_data)
 
 
-    def post_interfaces_oper(self, netconf_data):
+    def post_interfaces_oper(self, netconf_data, data_point="interfaces_oper"):
 
         try:
             interfaces_oper = ET.fromstring(netconf_data.interfaces_oper).find(".//interfaces")
 
         except ET.ParseError:
-            log.warning(f"XML parse error [interfaces_oper]")
+            log.warning(f"XML parse error [{data_point}]")
         else:
             intf_data = []
             try:
@@ -283,30 +308,30 @@ class Influx():
                     intf_data.append([interface_name, interface_status, rx, tx, in_errors, out_errors, in_discards, out_discards])
 
             except AttributeError:
-                log.warning(f"Data validation error [interfaces_oper]")
+                log.warning(f"Data validation error [{data_point}]")
             else:
                 line_protocol = ""
                 for intf in intf_data:
                     line_protocol += (
-                                     f'wlcInterfaces,wlcName={netconf_data.wlc_name},intName={intf[0]},intStatus={intf[1]}'
-                                     f' rx={intf[2]},' 
-                                     f'tx={intf[3]},'
-                                     f'inErrors={intf[4]},'
-                                     f'outErrors={intf[5]},'
-                                     f'inDiscards={intf[6]},'
-                                     f'outDiscards={intf[7]}'
-                                     f'\n'
-                                     )
+                        f'wlcInterfaces,wlcName={netconf_data.wlc_name},intName={intf[0]},intStatus={intf[1]}'
+                        f' rx={intf[2]},' 
+                        f'tx={intf[3]},'
+                        f'inErrors={intf[4]},'
+                        f'outErrors={intf[5]},'
+                        f'inDiscards={intf[6]},'
+                        f'outDiscards={intf[7]}'
+                        f'\n'
+                    )
                 self.write_influx(line_protocol)
 
     
-    def post_wireless_client_oper(self, netconf_data):
+    def post_wireless_client_oper(self, netconf_data, data_point="wireless_client_oper"):
 
         try:
             wireless_client_oper = ET.fromstring(netconf_data.wireless_client_global_oper).find(".//client-oper-data")
 
         except ET.ParseError:
-            log.warning(f"XML parse error [wireless_client_oper]")
+            log.warning(f"XML parse error [{data_point}]")
         else:
             line_protocol = ""
             try:
@@ -328,21 +353,21 @@ class Influx():
                         case _: wifi_other += 1
             
             except AttributeError:
-                log.warning(f"Data validation error [wireless_client_oper]")
+                log.warning(f"Data validation error [{data_point}]")
             else:
                 line_protocol += (
-                                 f'clientGenerations,wlcName={netconf_data.wlc_name}'
-                                 f' wifi4={wifi_4},'
-                                 f'wifi5={wifi_5},'
-                                 f'wifi6={wifi_6},'
-                                 f'wifi7={wifi_7},'
-                                 f'wifiOther={wifi_other}'
-                                 f'\n'
-                                 )
+                    f'clientGenerations,wlcName={netconf_data.wlc_name}'
+                    f' wifi4={wifi_4},'
+                    f'wifi5={wifi_5},'
+                    f'wifi6={wifi_6},'
+                    f'wifi7={wifi_7},'
+                    f'wifiOther={wifi_other}'
+                    f'\n'
+                )
                 self.write_influx(line_protocol)
 
 
-    def post_wlc_detail(self, netconf_data):
+    def post_wlc_detail(self, netconf_data, data_point="wlc_detail"):
 
         try:
             wireless_ap_global_oper_data = ET.fromstring(netconf_data.wireless_ap_global_oper).find(".//ap-global-oper-data")
@@ -351,7 +376,7 @@ class Influx():
             native = ET.fromstring(netconf_data.native).find(".//native")
             
         except ET.ParseError:
-            log.warning(f"XML parse error: wlc_detail")
+            log.warning(f"XML parse error [{data_point}]")
         else:
             try:
                 software_version = device_hardware_oper.find("device-hardware/device-system-data/software-version").text
@@ -363,7 +388,7 @@ class Influx():
                 software = re.search("Version [0-9.]+", software_version).group(0)[8:]
 
             except AttributeError:
-                log.warning(f"Data validation error [wlc_detail]")
+                log.warning(f"Data validation error [{data_point}]")
             else:
                 match sso_state:
                     case "true":
@@ -372,14 +397,14 @@ class Influx():
                         sso_state = "Down"
                 
                 line_protocol = (
-                             f'wlcInventory,wlcName={netconf_data.wlc_name}'
-                             f' wlcHostName=\"{hostname}\",'
-                             f'model=\"{part_number}\",'
-                             f'software=\"{software}\",'
-                             f'sso=\"{sso_state}\",'
-                             f'aps={joined_aps_count}'
-                             f'\n'
-                             )
+                    f'wlcInventory,wlcName={netconf_data.wlc_name}'
+                    f' wlcHostName=\"{hostname}\",'
+                    f'model=\"{part_number}\",'
+                    f'software=\"{software}\",'
+                    f'sso=\"{sso_state}\",'
+                    f'aps={joined_aps_count}'
+                    f'\n'
+                )
                 self.write_influx(line_protocol)
 
 
@@ -413,13 +438,13 @@ class Influx():
             self.write_influx(line_protocol)
 
 
-    def post_rogue_oper(self, netconf_data):
+    def post_rogue_oper(self, netconf_data, data_point="rogue_oper"):
 
         try:
             rogue_oper_data = ET.fromstring(netconf_data.rogue_oper).find(".//rogue-oper-data")
         
         except ET.ParseError:
-            log.warning(f"XML parse error [rogue_oper]")
+            log.warning(f"XML parse error [{data_point}]")
         else:
             line_protocol = ""
             try:
@@ -440,25 +465,48 @@ class Influx():
                     width_6 = int(rogue.find("./band-data-6g/chan-width").text)
                     width = max(width_2, width_5, width_6) #Only one has a non-zero value
                     line_protocol += (
-                                     f'rogueAP,address={address},ssid={ssid}'
-                                     f' radio=\"{radio_type}\",'
-                                     f'channel=\"{channel}\",'
-                                     f'lastSeen=\"{last_seen}\",'
-                                     f'detectingAP=\"{detecting_ap}\",'
-                                     f'maxRssi={max_rssi},'
-                                     f'channelWidth=\"{width} MHz\",'
-                                     f'clients=\"{clients}\"'
-                                     f'\n'
-                                     )
+                        f'rogueAP,address={address},ssid={ssid}'
+                        f' radio=\"{radio_type}\",'
+                        f'channel=\"{channel}\",'
+                        f'lastSeen=\"{last_seen}\",'
+                        f'detectingAP=\"{detecting_ap}\",'
+                        f'maxRssi={max_rssi},'
+                        f'channelWidth=\"{width} MHz\",'
+                        f'clients=\"{clients}\"'
+                        f'\n'
+                    )
 
             except AttributeError:
-                log.warning(f"Data validation error: wireless_rogue_oper")
+                log.warning(f"Data validation error [{data_point}]")
             else:
                 self.write_influx(line_protocol)
+
+
+    def post_wireless_rrm_oper_radar(self, netconf_data, data_point="rrm_oper >> radar"):
+
+        try:
+            radar_data = ET.fromstring(netconf_data.wireless_rrm_oper).findall(".//ap-dot11-radar-data")
                 
-            
+        except ET.ParseError:
+            log.warning(f"XML parse error [{data_point}]")
+        else:
+            line_protocol = ""
+            for ap in radar_data:
+                mac = ap.findtext("wtp-mac")
+                slot = ap.findtext("radio-slot-id")
+                # last_radar = ap.findtext("last-radar-on-radio")
+    
+                for radar_info in ap.findall("radar-info"):
+                    for radar in radar_info.findall("radar-info"): #radar-info is double nested for some reason
+                        channel = radar.findtext("channel-number")
+                        # timestamp_day = radar.find("radar-detected-timestamp").text.split("T")[0]
+                        # timestamp_time = radar.findtext("radar-detected-timestamp").split("T")[1][:-13]
+                        # timestamp = f"{timestamp_day} @ " + f"{timestamp_time:0<8}"[:-3]
 
-
-
-
-
+                        line_protocol += (
+                            f'dfs,mac={mac},slot={slot},channel={channel}'
+                            f' event=1i'
+                            f'\n'
+                        )
+            if line_protocol != "":
+                self.write_influx(line_protocol)

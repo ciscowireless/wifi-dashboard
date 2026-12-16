@@ -52,7 +52,7 @@ class Netconf():
             query_duration = round(end - start, 1)
 
         except transport.errors.AuthenticationError:
-            log.error(f"NETCONF Authentication Error")
+            log.error(f"NETCONF Authentication Error")       
         except operations.errors.TimeoutExpiredError:
             log.error(f"NETCONF Timeout ({timeout}sec)")
         except (transport.errors.SSHError, transport.errors.SessionError):
@@ -145,6 +145,7 @@ class Netconf():
                         <stations/>
                     </load>
                 </rrm-measurement>
+                <ap-dot11-radar-data/>
             </rrm-oper-data>
         '''
         self.wireless_rrm_oper = self.netconf_rpc(filter, "wireless-rrm-oper")

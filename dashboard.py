@@ -53,7 +53,7 @@ class Dashboard():
         self.read_config_json()
         self.mysql_user = os.environ["MYSQL_USER"]
         self.mysql_pass = os.environ["MYSQL_PASS"]
-        self.influx_api_key = os.environ["INFLUX_API_KEY"]
+        self.influx_api_key = os.environ["INFLUX_TOKEN"]
         self.open_mysql_session()
 
         self.mysql = MySql(self)
@@ -90,6 +90,7 @@ class Dashboard():
             self.lastrun = datetime.now()
 
             for wlc in self.config["wlc"]:
+                self.mysql.clear_mysql()
 
                 self.netconf.wlc_ip = wlc["ip"]
                 self.netconf.wlc_name = wlc["name"]
@@ -102,6 +103,7 @@ class Dashboard():
                 self.mysql.sql_wireless_access_point_oper(self.netconf)
                 self.netconf.get_wireless_rrm_oper()
                 self.mysql.sql_wireless_rrm_oper(self.netconf)
+                self.influx.post_wireless_rrm_oper_radar(self.netconf)
                 self.influx.post_wireless_oper()
                 self.influx.post_wireless_oper_tag_summary()
                 self.influx.post_ap_inventory()
@@ -109,6 +111,7 @@ class Dashboard():
                 self.netconf.get_wireless_client_global_oper()
                 self.influx.post_wireless_client_global_oper_client(self.netconf)
                 self.influx.post_wireless_client_global_oper_wlan(self.netconf)
+                self.influx.post_wireless_client_global_oper_diagnostics(self.netconf)
 
                 self.netconf.get_wireless_client_oper()
                 self.influx.post_wireless_client_oper(self.netconf)
@@ -124,8 +127,6 @@ class Dashboard():
                 self.netconf.get_install_oper()
                 self.netconf.get_native()
                 self.influx.post_wlc_detail(self.netconf)
-
-                self.mysql.clear_mysql()
 
             log.info(f'Waiting for next NETCONF cycle ({self.config["general"]["netconf_cycle"]}sec)\n')
     

@@ -1,6 +1,6 @@
-FROM python:3.12.7-slim-bullseye
+FROM python:3.14.10-slim-bookworm
 ENV TZ=Europe/Warsaw
-ENV INFLUX_API_KEY=
+ENV INFLUX_TOKEN=
 ENV MYSQL_USER=
 ENV MYSQL_PASS=
 ENV IOSXE_USER=
